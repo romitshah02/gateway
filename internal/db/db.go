@@ -44,7 +44,10 @@ func initDB() *gorm.DB {
 		log.Fatalf("Failed to ping database: %v", err)
 	}
 
+	// db.Migrator().DropTable(&models.Route{})
+	// db.Migrator().DropTable(&models.Group{})
 	db.AutoMigrate(&models.Route{})
+	db.AutoMigrate(&models.Group{})
 
 	return db
 }

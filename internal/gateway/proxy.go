@@ -2,7 +2,6 @@ package gateway
 
 import (
 	"log"
-	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"strings"
@@ -14,21 +13,21 @@ func ProxyHandler(c *gin.Context) {
 	method := c.Request.Method
 	path := c.Request.URL.Path
 
-	if after, ok := strings.CutPrefix(path, "/proxy"); ok {
-		path = after
+	log.Printf("🔍 Original path: %s", path)
+
+	if _, after, ok := strings.Cut(path[1:], "/"); ok {
+		path = "/" + after
 	}
 
 	route := GetRoute(method, path)
 	if route == nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "No route found"})
+		c.JSON(404, gin.H{"error": "No route found"})
 		return
 	}
 
-	log.Printf("✅ Proxying %s %s -> %s", method, path, route.UpstreamURL)
-
 	targetURL, err := url.Parse(route.UpstreamURL)
 	if err != nil {
-		log.Printf("❌ Invalid URL: %v", err)
+		log.Printf("Invalid URL: %v", err)
 		c.JSON(500, gin.H{"error": "Invalid upstream URL"})
 		return
 	}
@@ -41,5 +40,5 @@ func ProxyHandler(c *gin.Context) {
 	c.Request.Host = targetURL.Host
 
 	proxy.ServeHTTP(c.Writer, c.Request)
-	log.Printf("✅ Proxy completed")
+	log.Printf("Proxy completed")
 }

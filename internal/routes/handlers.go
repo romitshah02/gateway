@@ -2,6 +2,7 @@ package routes
 
 import (
 	"gateway/internal/models"
+	"log"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +16,9 @@ func RegisterRoutes(r *gin.Engine) {
 		admin.PUT("/routes/:id", updateRoute)
 		admin.GET("/routes/:id", getRoute)
 		admin.DELETE("/routes/:id", deleteRoute)
+		admin.POST("/groups", createGroup)
+		admin.GET("/groups", getGroups)
+		admin.GET("/groups/:name/routes", getRouteByGroup)
 	}
 }
 
@@ -36,12 +40,17 @@ func createRoute(c *gin.Context) {
 		return
 	}
 
+	if route.GroupID == 0 {
+		log.Println(route)
+		c.JSON(400, gin.H{"error": "group_id required"})
+		return
+	}
+
 	if err := CreateRoute(&route); err != nil {
 		c.JSON(500, gin.H{"error": err.Error()})
 		return
 	}
-
-	c.JSON(200, gin.H{"message": "Route Created", "route": route})
+	c.JSON(201, gin.H{"message": "Route Created", "route": route})
 }
 
 func deleteRoute(c *gin.Context) {
@@ -101,4 +110,49 @@ func updateRoute(c *gin.Context) {
 	}
 
 	c.JSON(200, gin.H{"message": "Route updated", "route": route})
+}
+
+func createGroup(c *gin.Context) {
+	var group models.Group
+
+	if err := c.ShouldBindJSON(&group); err != nil {
+		c.JSON(400, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := CreateGroup(&group); err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(200, gin.H{"message": "Group Created Succesfully"})
+}
+
+func getGroups(c *gin.Context) {
+
+	groups, err := ListGroups()
+
+	if err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(200, gin.H{"groups": groups})
+}
+func getRouteByGroup(c *gin.Context) {
+	groupName := c.Param("name")
+
+	group, err := GetGroupByName(groupName)
+	if err != nil {
+		c.JSON(404, gin.H{"error": "Group not found: " + groupName})
+		return
+	}
+
+	routesList, err := ListRoutesByGroupID(group.ID)
+	if err != nil {
+		c.JSON(500, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(200, gin.H{"group": groupName, "routes": routesList})
 }

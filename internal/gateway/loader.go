@@ -21,10 +21,12 @@ func LoadRoutes() {
 	}
 
 	newCache := make(map[string]*models.Route)
-	for _, r := range routesList {
+	for i := range routesList {
+		r := &routesList[i]
 		if r.Enabled {
 			key := r.Method + r.Path
-			newCache[key] = &r
+			newCache[key] = r
+			log.Printf("📝 Cached route: %s -> %s", key, r.UpstreamURL)
 		}
 	}
 
@@ -35,15 +37,26 @@ func LoadRoutes() {
 	log.Printf("Loaded %d active routes", len(newCache))
 }
 
+func LoadGroups() ([]models.Group, error) {
+	grouplist, err := routes.ListGroups()
+	if err != nil {
+		log.Printf("Failed to load groups: %v", err)
+		return nil, err
+	}
+
+	return grouplist, nil
+}
+
 func GetRoute(method, path string) *models.Route {
 	mu.RLock()
 	defer mu.RUnlock()
 	key := method + path
+
 	return routeCache[key]
 }
 
 func StartRouteWatcher() {
-	LoadRoutes() // Initial load
+	LoadRoutes()
 	go func() {
 		ticker := time.NewTicker(5 * time.Second)
 		for range ticker.C {
